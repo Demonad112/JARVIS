@@ -12,8 +12,8 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from jarvis import protocol, tools
-from jarvis.config import PORT, PROVIDER_BY_ID, ProviderSpec
-from jarvis.gateway import Hub, create_app, validate_settings_patch
+from jarvis.config import HOST, PORT, PROVIDER_BY_ID, ProviderSpec
+from jarvis.gateway import Hub, allowed_hosts, create_app, validate_settings_patch
 from jarvis.orchestrator import Orchestrator, _trim_to_valid
 from jarvis.policy import Tier
 from jarvis.providers import Completion, ProviderError, Router, TextDelta, ToolCall
@@ -335,6 +335,16 @@ def test_ws_rejects_rebound_host(client):
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect("/ws", headers={**GOOD, "host": "evil.example"}):
             pass
+
+
+def test_core_is_loopback_only():
+    assert HOST == "127.0.0.1"
+    assert allowed_hosts(PORT) == {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+
+
+def test_no_route_hands_out_the_token(client):
+    response = client.get("/api/pair")
+    assert response.status_code == 404 and "t" * 32 not in response.text
 
 
 def test_ws_rejects_bad_token(client):
