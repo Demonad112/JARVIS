@@ -215,7 +215,7 @@ Maintained in section 9.
 
 **Known gaps**
 - Most keyed connectors carry `verified=False`: written from documentation, never run with a real key or account.
-- `GET /api/pair` (used by the Android app over `adb reverse`) returns the control token to any local caller without authentication. Left as it was; worth replacing with the phone module's pairing.
+- `GET /api/pair` returned the control token without authentication. Removed on 2026-12-28, and the core listens on `127.0.0.1` only again. The bundled Android app cannot connect until it uses the phone module's pairing.
 - The acoustic test of the after-quit listener was inconclusive on this machine (speaker output barely reached the microphone); launch, step-aside and hand-over were verified by calling the listener's own launch path.
 - Ruff style findings remain in `health.py` and `maps.py`.
 - Not built: 3D situational map, hand-tracking viewer, holographic keyboard, watch app, transformer-internals view.

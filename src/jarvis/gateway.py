@@ -76,45 +76,15 @@ _SETTINGS_KEYS = {"onboarding_complete", "assistant_name", "privacy_mode", "rout
                   "theme", "persona", "response_style", "background", "tool_selection", "location", "desk", "phone"}
 
 
-def _private_ips() -> list[str]:
-    """All private/CGNAT IPv4 addresses on this machine (LAN + Tailscale)."""
-    import socket
-    ips: list[str] = []
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            addr = info[4][0]
-            first = int(addr.split(".")[0])
-            if first == 10 or first == 172 and 16 <= int(addr.split(".")[1]) <= 31 \
-               or first == 192 and addr.startswith("192.168.") \
-               or first == 100 and 64 <= int(addr.split(".")[1]) <= 127:
-                if addr not in ips:
-                    ips.append(addr)
-    except OSError:
-        pass
-    if not ips:
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-                s.connect(("10.255.255.255", 1))
-                ips.append(s.getsockname()[0])
-        except OSError:
-            pass
-    return ips
-
-
 def allowed_origins(port: int = PORT) -> set[str]:
     origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
     if DEV:
         origins.update(DEV_ORIGINS)
-    for ip in _private_ips():
-        origins.add(f"http://{ip}:{port}")
     return origins
 
 
 def allowed_hosts(port: int = PORT) -> set[str]:
-    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
-    for ip in _private_ips():
-        hosts.add(f"{ip}:{port}")
-    return hosts
+    return {f"127.0.0.1:{port}", f"localhost:{port}"}
 
 
 def validate_settings_patch(patch: dict[str, Any]) -> dict[str, Any]:
@@ -1295,15 +1265,6 @@ def create_app(hub: Hub, port: int = PORT) -> FastAPI:
         return Response(workbook, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
                                  "Content-Disposition": f'attachment; filename="reconciliation-{task_id}.xlsx"'})
-
-    @app.get("/api/pair")
-    async def pair(request: Request) -> JSONResponse:
-        """Return the WebSocket token for mobile pairing."""
-        host = request.headers.get("host", "")
-        if host not in allowed_hosts(port):
-            return JSONResponse({"error": "forbidden"}, status_code=403)
-        req_host = host.rsplit(":", 1)[0]
-        return JSONResponse({"token": hub.token, "version": __version__, "ws": f"ws://{req_host}:{port}/ws"})
 
     @app.get("/api/map/tile/{layer}/{z}/{x}/{y}")
     async def map_tile(layer: str, z: int, x: int, y: int, request: Request) -> Response:
